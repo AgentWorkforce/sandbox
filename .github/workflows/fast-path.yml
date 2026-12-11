@@ -1,7 +1,6 @@
-# Fast path: build, typecheck, test and pack @agent-relay/sandbox on Blacksmith
-# runners, outside the shared GitHub-hosted queue. Anyone with write access
-# (people or agents) may start it; nothing runs until Khaliq approves the
-# fast-path environment.
+# Fast path: build, typecheck, test and pack @agent-relay/sandbox on GitHub-
+# hosted runners. Anyone with write access (people or agents) may start it;
+# nothing runs until Khaliq approves the fast-path environment.
 #
 # It does not publish to npm: the package uses npm trusted publishing (OIDC)
 # bound to publish.yml, so this workflow cannot authenticate to the registry.
@@ -31,7 +30,7 @@ concurrency:
 jobs:
   test:
     environment: fast-path
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
     steps:
@@ -55,7 +54,7 @@ jobs:
         run: npm test
   pack:
     needs: test
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
