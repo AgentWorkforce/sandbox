@@ -1,6 +1,6 @@
 {
   "name": "@agent-relay/sandbox",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "Provider-agnostic sandbox runtimes and orchestration for agent workloads.",
   "license": "Apache-2.0",
   "type": "module",
@@ -39,7 +39,7 @@
     "@daytonaio/sdk": ">=0.180.0 <0.206.0",
     "@vercel/sandbox": ">=3.0.1 <4.0.0",
     "e2b": ">=2.35.0 <3.0.0",
-    "freestyle": "0.1.63",
+    "freestyle": "0.2.26",
     "microsandbox": ">=0.6.11 <0.7.0",
     "modal": ">=0.9.0 <0.10.0"
   },
@@ -76,7 +76,7 @@
     "@types/node": "^22",
     "@vercel/sandbox": "3.0.1",
     "e2b": "^2.35.0",
-    "freestyle": "0.1.63",
+    "freestyle": "0.2.26",
     "microsandbox": "^0.6.11",
     "modal": "^0.9.0",
     "tsx": "^4.20.6",

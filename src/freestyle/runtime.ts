@@ -163,6 +163,7 @@ export class FreestyleRuntime implements SandboxRuntime, WorkflowRuntime {
   private readonly snapshotId?: string;
   private readonly persistence: FreestyleRuntimeOptions["persistence"];
   private readonly idleTimeoutSeconds?: number | null;
+  private readonly firewall?: FreestyleRuntimeOptions["firewall"];
   private readonly requestTimeoutMs: number;
   private readonly createTimeoutMs: number;
   private readonly lookupTimeoutMs: number;
@@ -183,6 +184,7 @@ export class FreestyleRuntime implements SandboxRuntime, WorkflowRuntime {
     this.snapshotId = optionalTrimmed(options.snapshotId);
     this.persistence = validatePersistence(options.persistence);
     this.idleTimeoutSeconds = validateIdleTimeout(options.idleTimeoutSeconds);
+    this.firewall = options.firewall;
     this.requestTimeoutMs = positiveDuration(options.requestTimeoutMs, DEFAULT_REQUEST_TIMEOUT_MS);
     this.createTimeoutMs = positiveDuration(options.createTimeoutMs, DEFAULT_CREATE_TIMEOUT_MS);
     this.lookupTimeoutMs = positiveDuration(options.lookupTimeoutMs, DEFAULT_LOOKUP_TIMEOUT_MS);
@@ -218,6 +220,7 @@ export class FreestyleRuntime implements SandboxRuntime, WorkflowRuntime {
     const pending = client.vms.create({
       name,
       persistence: this.persistence,
+      ...(this.firewall ? { firewall: this.firewall } : {}),
       ...(this.snapshotId ? { snapshotId: this.snapshotId } : {}),
       ...(this.idleTimeoutSeconds !== undefined
         ? { idleTimeoutSeconds: this.idleTimeoutSeconds }

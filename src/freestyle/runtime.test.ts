@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { FreestyleRuntimeOptions } from "./config.js";
+import { FREESTYLE_PUBLIC_EGRESS } from "./config.js";
+import { adaptFreestyleSdk } from "./internal/sdk.js";
 import type {
   FreestyleClientLike,
   FreestyleVmLike,
@@ -179,20 +181,83 @@ describe("FreestyleRuntime public contract", () => {
     );
   });
 
-  it("real-SDK contract: pinned runtime exposes methods missing from its public declarations", async () => {
+  it("real-SDK contract: the pinned /v5 SDK exposes every method the adapter calls", async () => {
     const { Freestyle } = await import("freestyle");
     const client = new Freestyle({
       apiKey: "contract-only-not-sent",
       fetch: async () => {
         throw new Error("network must not be used by structural contract test");
       },
-    });
-    const vm = client.vms.ref({ vmId: "structural-only" }) as unknown as Record<string, unknown>;
+    }) as unknown as { vms: Record<string, unknown> & { ref(id: string): Record<string, unknown> } };
 
-    for (const method of ["start", "stop", "suspend", "getInfo", "fork", "snapshot", "exec"]) {
-      assert.equal(typeof vm[method], "function", `${method} missing from runtime`);
+    for (const method of ["create", "list", "ref", "delete"]) {
+      assert.equal(typeof client.vms[method], "function", `vms.${method} missing`);
     }
-    assert.equal(typeof (vm.pty as Record<string, unknown>).open, "function");
+    const vm = client.vms.ref("structural-only");
+    for (const method of ["start", "stop", "update", "exec"]) {
+      assert.equal(typeof vm[method], "function", `${method} missing from VM handle`);
+    }
+    const fs = vm.fs as Record<string, unknown>;
+    for (const method of ["readFile", "writeFile", "readTextFile", "writeTextFile"]) {
+      assert.equal(typeof fs[method], "function", `fs.${method} missing`);
+    }
+  });
+
+  it("adapts the /v5 SDK: firewall and display name on create, paused as suspended, idle timeout before start", async () => {
+    const calls: Array<[string, unknown]> = [];
+    const sdkVm = {
+      id: "vm_9",
+      start: async () => { calls.push(["start", undefined]); return {}; },
+      stop: async () => ({}),
+      update: async (o: unknown) => { calls.push(["update", o]); return {}; },
+      exec: async (o: unknown) => { calls.push(["exec", o]); return { stdout: "ok", statusCode: 0 }; },
+      fs: {
+        readFile: async () => new Uint8Array([104, 105]),
+        writeFile: async () => undefined,
+        readTextFile: async () => "hi",
+        writeTextFile: async () => undefined,
+      },
+    };
+    const client = adaptFreestyleSdk({
+      vms: {
+        create: async (o: Record<string, unknown>) => { calls.push(["create", o]); return { vm: sdkVm, vmId: "vm_9" }; },
+        list: async () => ({
+          vms: [{ id: "vm_9", state: "paused", displayName: "cmpfree-a" }, { id: "vm_8", state: "running", slug: "s" }],
+          totalCount: 2,
+        }),
+        ref: () => sdkVm,
+        delete: async () => undefined,
+      },
+    });
+
+    await client.vms.create({ name: "cmpfree-a", idleTimeoutSeconds: 60, persistence: { type: "persistent" } });
+    assert.deepEqual(calls.shift(), ["create", {
+      firewall: FREESTYLE_PUBLIC_EGRESS,
+      displayName: "cmpfree-a",
+      idleTimeoutSeconds: 60,
+    }]);
+    const firewall = { rules: [] };
+    await client.vms.create({ name: "cmpfree-b", firewall });
+    assert.equal((calls.shift()![1] as { firewall: unknown }).firewall, firewall);
+
+    const { vms } = await client.vms.list();
+    assert.deepEqual(vms.map((vm) => [vm.id, vm.name, vm.state]), [
+      ["vm_9", "cmpfree-a", "suspended"],
+      ["vm_8", "s", "running"],
+    ]);
+
+    const vm = client.vms.ref({ vmId: "vm_9" });
+    await vm.start({ idleTimeoutSeconds: 120 });
+    assert.deepEqual(calls.splice(0), [["update", { idleTimeoutSeconds: 120 }], ["start", undefined]]);
+    await vm.start({ idleTimeoutSeconds: null });
+    assert.deepEqual(calls.splice(0), [["start", undefined]]);
+    assert.ok(Buffer.isBuffer(await vm.fs.readFile("/x")));
+    await vm.exec("id -u");
+    await vm.exec({ command: "true", timeoutMs: 5 });
+    assert.deepEqual(calls.splice(0), [
+      ["exec", { command: "id -u", linuxUser: "root" }],
+      ["exec", { command: "true", linuxUser: "root", timeoutMs: 5 }],
+    ]);
   });
 });
 

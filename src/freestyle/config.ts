@@ -4,6 +4,24 @@ export type FreestylePersistence =
   | { type: "sticky"; priority: number }
   | { type: "ephemeral" };
 
+/** A VM firewall as the Freestyle API states it: what the VM may reach. */
+export interface FreestyleFirewall {
+  rules: Array<{
+    action: "allow";
+    source: Record<string, unknown>;
+    destination: Record<string, unknown>;
+  }>;
+}
+
+/**
+ * The firewall a VM gets when the caller states none: the VM itself may reach
+ * the public Internet (an agent needs its model API, git and its relay), and
+ * nothing may reach it except through a mapped domain.
+ */
+export const FREESTYLE_PUBLIC_EGRESS: FreestyleFirewall = {
+  rules: [{ action: "allow", source: {}, destination: { public: true } }],
+};
+
 export interface FreestyleRuntimeOptions {
   /** Freestyle server API key. Never read from ambient process state. */
   apiKey: string;
@@ -17,6 +35,8 @@ export interface FreestyleRuntimeOptions {
   snapshotId?: string;
   /** Explicit persistence policy; the adapter never selects a vendor tier. */
   persistence: FreestylePersistence;
+  /** VM firewall, forwarded on create. Omitted: {@link FREESTYLE_PUBLIC_EGRESS}. */
+  firewall?: FreestyleFirewall;
   /** Forwarded exactly on create and start. `null` means never idle. */
   idleTimeoutSeconds?: number | null;
   /** Default client-side request deadline. */
